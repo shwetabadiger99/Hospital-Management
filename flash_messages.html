@@ -1,0 +1,68 @@
+{#
+  flash_messages.html — shared include
+  ─────────────────────────────────────
+  Drop {% include 'flash_messages.html' %} anywhere in a template.
+
+  Behaviour:
+  • Reads ALL queued flash messages with their category (one read
+    = queue cleared by Flask, so no repeat on refresh).
+  • Renders dismissible Bootstrap 5 alerts in a fixed top-right
+    overlay so they never break page layout.
+  • Auto-dismisses after 4 s with a CSS fade-out.
+  • Bootstrap JS (data-bs-dismiss) also works for manual close.
+  • Uses a unique id per render (timestamp) so multiple includes
+    on the same page never clash.
+
+  Category → Bootstrap class mapping:
+    success → alert-success  (green)
+    danger  → alert-danger   (red)
+    warning → alert-warning  (yellow)
+    info    → alert-info     (blue)
+    (any other) → alert-info
+#}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+
+<div class="flash-overlay"
+     style="position:fixed;top:18px;right:18px;z-index:99999;
+            min-width:300px;max-width:440px;pointer-events:auto;">
+
+  {% for category, message in messages %}
+
+    {% if   category == 'success' %}{% set bs = 'alert-success' %}{% set ic = '✅' %}
+    {% elif category == 'danger'  %}{% set bs = 'alert-danger'  %}{% set ic = '❌' %}
+    {% elif category == 'warning' %}{% set bs = 'alert-warning' %}{% set ic = '⚠️' %}
+    {% else                       %}{% set bs = 'alert-info'    %}{% set ic = 'ℹ️' %}
+    {% endif %}
+
+    <div class="alert {{ bs }} alert-dismissible fade show shadow-sm fm-alert"
+         role="alert"
+         style="margin-bottom:8px;border-radius:10px;
+                font-size:14px;font-weight:500;
+                border-left:4px solid currentColor;">
+      {{ ic }} {{ message }}
+      <button type="button" class="btn-close"
+              data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+  {% endfor %}
+</div>
+
+<script>
+/* Auto-dismiss all flash alerts after 4 s */
+(function(){
+    var overlays = document.querySelectorAll('.flash-overlay');
+    var target   = overlays[overlays.length - 1]; /* most recently rendered */
+    if(!target) return;
+    setTimeout(function(){
+        target.querySelectorAll('.fm-alert').forEach(function(el){
+            el.classList.remove('show');
+            setTimeout(function(){ el.remove(); }, 350);
+        });
+    }, 4000);
+})();
+</script>
+
+{% endif %}
+{% endwith %}

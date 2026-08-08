@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pharmacy Dashboard — CareSync HMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+*{ box-sizing:border-box; margin:0; padding:0; }
+body{ font-family:'Segoe UI',Arial,sans-serif; background:#0d1117; color:#e2e8f0; min-height:100vh; }
+.top-bar{ background:#0d1b2a; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #00b4d8; position:sticky; top:0; z-index:100; box-shadow:0 2px 16px rgba(0,0,0,.4); }
+.brand{ display:flex; align-items:center; gap:12px; }
+.brand-logo{ width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg,#00b4d8,#0077b6); display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; color:#fff; flex-shrink:0; }
+.brand-name{ font-size:18px; font-weight:700; color:#f1f5f9; }
+.brand-sub { font-size:11px; color:#64748b; }
+.logout-btn{ background:#ef4444; color:#fff; border:none; padding:8px 18px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; text-decoration:none; transition:background .15s; }
+.logout-btn:hover{ background:#dc2626; color:#fff; }
+.main{ padding:28px 24px; max-width:1260px; margin:0 auto; }
+.page-title{ font-size:24px; font-weight:700; color:#f1f5f9; margin-bottom:4px; }
+.page-sub  { font-size:13px; color:#64748b; margin-bottom:24px; }
+.stats-row{ display:flex; gap:16px; flex-wrap:wrap; margin-bottom:28px; }
+.stat-card{ flex:1; min-width:150px; background:#1a2332; border-radius:12px; padding:16px 20px; border:1px solid #2a3a50; box-shadow:0 2px 12px rgba(0,0,0,.2); }
+.stat-card .s-ico  { font-size:22px; margin-bottom:6px; }
+.stat-card .s-label{ font-size:11px; color:#64748b; text-transform:uppercase; letter-spacing:.5px; }
+.stat-card .s-val  { font-size:28px; font-weight:700; color:#00b4d8; font-family:'Courier New',monospace; }
+.search-wrap{ margin-bottom:20px; position:relative; }
+.search-wrap input{ width:100%; padding:10px 14px 10px 42px; background:#1a2332; border:1.5px solid #2a3a50; border-radius:10px; color:#e2e8f0; font-size:14px; outline:none; transition:border-color .2s; }
+.search-wrap input:focus{ border-color:#00b4d8; }
+.search-wrap .search-ico{ position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:16px; pointer-events:none; }
+.presc-card{ background:#1a2332; border-radius:16px; border:1px solid #2a3a50; margin-bottom:20px; box-shadow:0 4px 20px rgba(0,0,0,.25); overflow:hidden; transition:box-shadow .2s, border-color .2s; }
+.presc-card:hover{ box-shadow:0 6px 28px rgba(0,180,216,.14); border-color:#00b4d8; }
+.card-top{ background:#0d1b2a; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-bottom:1px solid #2a3a50; }
+.card-badge{ background:#00b4d8; color:#000; border-radius:6px; padding:3px 10px; font-size:12px; font-weight:700; letter-spacing:.5px; }
+.card-meta{ display:flex; flex-wrap:wrap; gap:12px; }
+.meta-item{ font-size:13px; color:#94a3b8; }
+.meta-item strong{ color:#e2e8f0; }
+.card-body-inner{ padding:18px 20px; }
+.med-table-wrap{ overflow-x:auto; margin-bottom:0; border-radius:10px; }
+.med-table{ width:100%; border-collapse:collapse; font-size:13.5px; min-width:720px; }
+.med-table thead th{ background:#0d1b2a; color:#64748b; padding:10px 12px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid #2a3a50; }
+.med-table thead th.r{ text-align:right; }
+.med-table tbody tr{ border-bottom:1px solid #1e2d40; transition:background .15s; }
+.med-table tbody tr:hover{ background:#1e2d40; }
+.med-table tbody td{ padding:10px 12px; vertical-align:middle; }
+.med-table tbody td.r{ text-align:right; }
+.med-name{ display:flex; align-items:center; gap:8px; }
+.med-dot{ width:8px; height:8px; border-radius:50%; background:#00b4d8; flex-shrink:0; }
+.badge-qty{ background:#1e3a2e; color:#4ade80; padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; }
+.price-cell{ color:#f59e0b; font-weight:600; }
+.amount-cell{ color:#22c55e; font-weight:700; }
+
+/* ── Price input — new, fits dark theme ── */
+.price-input{
+  width:90px; padding:6px 8px;
+  background:#0d1b2a; border:1.5px solid #2a4a5a;
+  border-radius:7px; color:#f59e0b;
+  font-size:13px; font-weight:600; text-align:right;
+  outline:none; transition:border-color .2s, box-shadow .2s;
+}
+.price-input:focus{ border-color:#00b4d8; box-shadow:0 0 0 2px rgba(0,180,216,.18); }
+.price-input::placeholder{ color:#3a4e60; font-weight:400; }
+.price-input::-webkit-outer-spin-button,
+.price-input::-webkit-inner-spin-button{ -webkit-appearance:none; }
+.price-input[type=number]{ -moz-appearance:textfield; }
+
+.live-amount{ color:#22c55e; font-weight:700; font-size:13px; min-width:80px; display:inline-block; text-align:right; }
+
+/* ── Grand total panel ── */
+.price-panel{ background:#0b1923; border:1px dashed #2a4a60; border-radius:12px; margin-bottom:14px; overflow:hidden; }
+.price-panel-hdr{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px 16px; border-bottom:1px dashed #1e3040; }
+.price-panel-title{ font-size:13px; font-weight:700; color:#00b4d8; display:flex; align-items:center; gap:8px; }
+.prices-saved-badge{ display:inline-flex; align-items:center; gap:4px; background:#1a3a2a; border:1px solid #22c55e; color:#4ade80; border-radius:6px; padding:2px 10px; font-size:11px; font-weight:600; }
+.grand-live{ font-size:14px; font-weight:700; color:#22c55e; font-family:'Courier New',monospace; background:#0f2a18; padding:5px 14px; border-radius:8px; border:1px solid #1a4a28; white-space:nowrap; }
+
+.total-row{ display:flex; justify-content:flex-end; align-items:center; gap:10px; padding:10px 16px; background:linear-gradient(90deg,transparent,rgba(0,180,216,.07)); border-top:1px solid #1e3040; }
+.total-row .total-label{ font-size:13px; color:#94a3b8; }
+.total-row .total-val{ font-size:18px; font-weight:700; color:#00b4d8; font-family:'Courier New',monospace; }
+
+.card-actions{ display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:14px 16px; }
+.btn-save{ display:inline-flex; align-items:center; gap:7px; background:linear-gradient(135deg,#059669,#047857); color:#fff; border:none; border-radius:10px; padding:10px 20px; font-size:14px; font-weight:600; cursor:pointer; transition:opacity .2s; box-shadow:0 4px 14px rgba(5,150,105,.3); }
+.btn-save:hover{ opacity:.9; }
+.btn-bill{ display:inline-flex; align-items:center; gap:7px; background:linear-gradient(135deg,#00b4d8,#0077b6); color:#fff; border:none; border-radius:10px; padding:10px 20px; font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; transition:opacity .2s; box-shadow:0 4px 14px rgba(0,180,216,.3); }
+.btn-bill:hover{ opacity:.9; color:#fff; }
+.bill-hint{ font-size:12px; color:#64748b; }
+
+.empty-state{ text-align:center; padding:64px 24px; background:#1a2332; border-radius:16px; border:1px dashed #2a3a50; }
+.empty-state .emoji{ font-size:52px; margin-bottom:12px; }
+.empty-state p{ color:#64748b; font-size:14px; line-height:1.7; }
+
+#toast{ position:fixed; bottom:24px; right:24px; z-index:9999; background:#1a2332; border:1px solid #00b4d8; border-radius:12px; padding:14px 20px; min-width:260px; max-width:340px; box-shadow:0 8px 32px rgba(0,0,0,.4); display:none; animation:fadeIn .3s ease; }
+@keyframes fadeIn{ from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+#toast .t-title{ font-size:13px; font-weight:700; color:#00b4d8; margin-bottom:4px; }
+#toast .t-msg  { font-size:12px; color:#94a3b8; }
+.flash-wrap{ position:fixed; top:72px; right:16px; z-index:9999; width:min(360px,90vw); }
+.alert{ border-radius:10px; font-size:13.5px; padding:12px 16px; }
+@media(max-width:640px){ .stats-row .stat-card{ min-width:130px; } .top-bar{ flex-wrap:wrap; gap:10px; } .main{ padding:16px 12px; } .price-input{ width:72px; } }
+</style>
+</head>
+<body>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="flash-wrap">
+  {% for cat, msg in messages %}
+  <div class="alert alert-{{ 'success' if cat=='success' else 'danger' if cat=='danger' else 'warning' }} alert-dismissible fade show shadow-sm">
+    {{ msg }}<button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<div id="toast">
+  <div class="t-title">🧾 Bill Generated!</div>
+  <div class="t-msg">PDF downloading — check your Downloads folder.</div>
+</div>
+
+<header class="top-bar">
+  <div class="brand">
+    <div class="brand-logo">Rx</div>
+    <div><div class="brand-name">CareSync HMS</div><div class="brand-sub">Pharmacy Module</div></div>
+  </div>
+  <a href="/logout" class="logout-btn">⎋ Logout</a>
+</header>
+
+<div class="main">
+  <div class="page-title">💊 Pharmacy Dashboard</div>
+  <div class="page-sub">Enter unit prices per medicine, review auto-calculated totals, then download the PDF bill.</div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="s-ico">📋</div><div class="s-label">Total Prescriptions</div><div class="s-val" id="totalRx">{{ data | length }}</div></div>
+    <div class="stat-card"><div class="s-ico">💊</div><div class="s-label">Medicine Lines</div><div class="s-val" id="totalMeds">0</div></div>
+    <div class="stat-card"><div class="s-ico">🧾</div><div class="s-label">Bills Downloaded</div><div class="s-val" id="billCount">0</div></div>
+    <div class="stat-card">
+      <div class="s-ico">💰</div><div class="s-label">Total Billed (Rs.)</div>
+      <div class="s-val" id="totalBilled">
+        {% set grand_total = 0 %}
+        {% for row in data %}{% if row.total %}{% set grand_total = grand_total + row.total %}{% endif %}{% endfor %}
+        {{ "%.0f"|format(grand_total) }}
+      </div>
+    </div>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-ico">🔍</span>
+    <input type="text" id="searchBox" placeholder="Search by patient, doctor, or Rx ID…" oninput="filterCards(this.value)">
+  </div>
+
+  {% if data %}
+    {% for row in data %}
+    {% set prices_saved = row.medicines | selectattr('price') | list | length > 0 %}
+
+    <div class="presc-card"
+         data-search="{{ row.patient|lower }} {{ row.doctor|lower }} rx{{ row.id }}"
+         data-rxid="{{ row.id }}">
+
+      <div class="card-top">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="card-badge">Rx #{{ row.id }}</span>
+          <span style="font-size:15px;font-weight:700;color:#f1f5f9;">{{ row.patient }}</span>
+        </div>
+        <div class="card-meta">
+          <span class="meta-item">🩺 <strong>Dr. {{ row.doctor }}</strong></span>
+          <span class="meta-item">📅 <strong>{{ row.date }}</strong></span>
+          <span class="meta-item">💊 <strong>{{ row.medicines | length }}</strong> item(s)</span>
+          {% if row.total and row.total > 0 %}
+          <span class="meta-item">💰 <strong style="color:#22c55e;">Rs.{{ "%.2f"|format(row.total) }}</strong></span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card-body-inner">
+        <form method="POST" action="/save_prices/{{ row.id }}" id="pf-{{ row.id }}">
+          <div class="price-panel">
+
+            <!-- Panel header with live grand total -->
+            <div class="price-panel-hdr">
+              <span class="price-panel-title">
+                💰 Medicine Prices
+                {% if prices_saved %}<span class="prices-saved-badge">✓ Prices Saved</span>{% endif %}
+              </span>
+              <span class="grand-live">
+                Grand Total: Rs.&nbsp;<span id="gtval-{{ row.id }}">{{ "%.2f"|format(row.total) if row.total else "0.00" }}</span>
+              </span>
+            </div>
+
+            <!-- Medicine table with editable price column -->
+            <div class="med-table-wrap">
+              <table class="med-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Medicine</th>
+                    <th>Dosage</th>
+                    <th>Timing</th>
+                    <th>Days</th>
+                    <th class="r">Qty</th>
+                    <th class="r">Unit Price (Rs.)</th>
+                    <th class="r">Amount (Rs.)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for med in row.medicines %}
+                  <tr>
+                    <td style="color:#64748b;">{{ loop.index }}</td>
+                    <td><div class="med-name"><span class="med-dot"></span><strong>{{ med.name }}</strong></div></td>
+                    <td><span style="color:#f59e0b;">{{ med.dosage }}</span></td>
+                    <td>{{ med.timing }}</td>
+                    <td style="color:#94a3b8;">{{ med.days }} days</td>
+                    <td class="r">
+                      <span class="badge-qty"
+                            id="qty-{{ row.id }}-{{ loop.index0 }}"
+                            data-qty="{{ med.quantity or 0 }}">{{ med.quantity or 0 }}</span>
+                    </td>
+                    <td class="r">
+                      <input type="number"
+                             name="price[]"
+                             class="price-input"
+                             min="0" step="0.01"
+                             placeholder="0.00"
+                             value="{{ '%.2f'|format(med.price) if med.price and med.price > 0 else '' }}"
+                             data-rxid="{{ row.id }}"
+                             data-idx="{{ loop.index0 }}"
+                             oninput="recalc({{ row.id }})">
+                    </td>
+                    <td class="r">
+                      <span class="live-amount" id="amt-{{ row.id }}-{{ loop.index0 }}">
+                        {% if med.amount and med.amount > 0 %}Rs. {{ "%.2f"|format(med.amount) }}{% else %}—{% endif %}
+                      </span>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Prescription total bar -->
+            <div class="total-row">
+              <span class="total-label">Prescription Total:</span>
+              <span class="total-val" id="tot-{{ row.id }}">Rs. {{ "%.2f"|format(row.total) if row.total else "0.00" }}</span>
+            </div>
+
+          </div><!-- /.price-panel -->
+
+          <!-- Action buttons -->
+          <div class="card-actions">
+            <button type="submit" class="btn-save">💾 Save Prices</button>
+            <a href="/pharmacy_bill/{{ row.id }}"
+               class="btn-bill"
+               onclick="onBillClick(event,this)"
+               target="_blank">🧾 Download PDF Bill</a>
+            <span class="bill-hint">Save prices first, then download the PDF invoice.</span>
+          </div>
+
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+
+  {% else %}
+    <div class="empty-state">
+      <div class="emoji">💊</div>
+      <p>No prescriptions found.<br>Prescriptions from doctors will appear here automatically.</p>
+    </div>
+  {% endif %}
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+/* Live recalculation */
+function recalc(rxId) {
+  const form   = document.getElementById('pf-' + rxId);
+  const inputs = form.querySelectorAll('.price-input');
+  let total    = 0;
+
+  inputs.forEach((inp, idx) => {
+    const qtyEl = document.getElementById('qty-' + rxId + '-' + idx);
+    const amtEl = document.getElementById('amt-' + rxId + '-' + idx);
+    const qty   = qtyEl ? parseFloat(qtyEl.dataset.qty || 0) : 0;
+    const price = parseFloat(inp.value) || 0;
+    const amt   = qty * price;
+    total      += amt;
+    if (amtEl) amtEl.textContent = amt > 0 ? 'Rs. ' + amt.toFixed(2) : '—';
+  });
+
+  const totEl  = document.getElementById('tot-'   + rxId);
+  const gtEl   = document.getElementById('gtval-' + rxId);
+  if (totEl) totEl.textContent  = 'Rs. ' + total.toFixed(2);
+  if (gtEl)  gtEl.textContent   = total.toFixed(2);
+}
+
+/* Run on load so pre-filled prices show correct totals */
+document.querySelectorAll('.presc-card[data-rxid]').forEach(card => {
+  recalc(parseInt(card.dataset.rxid));
+});
+
+/* Bill download counter + toast */
+let billsDownloaded = parseInt(sessionStorage.getItem('billCount') || '0');
+document.getElementById('billCount').textContent = billsDownloaded;
+
+function onBillClick(e, link) {
+  billsDownloaded++;
+  sessionStorage.setItem('billCount', billsDownloaded);
+  document.getElementById('billCount').textContent = billsDownloaded;
+  showToast();
+}
+function showToast() {
+  const t = document.getElementById('toast');
+  t.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { t.style.display = 'none'; }, 4000);
+}
+
+/* Medicine line count */
+let meds = 0;
+document.querySelectorAll('.med-table tbody tr').forEach(() => meds++);
+document.getElementById('totalMeds').textContent = meds;
+
+/* Search */
+function filterCards(q) {
+  q = q.toLowerCase().trim();
+  document.querySelectorAll('.presc-card').forEach(c => {
+    c.style.display = (!q || (c.dataset.search||'').includes(q)) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

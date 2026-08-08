@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Doctor — CareSync HMS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+/* ── Layout ─────────────────────────────────────────────── */
+*{ box-sizing:border-box; }
+body{ margin:0; font-family:'Segoe UI',Arial,sans-serif; display:flex; background:#f0f4f8; }
+
+.sidebar{
+    width:230px; background:#1a2942; color:white;
+    min-height:100vh; padding:24px 16px;
+    display:flex; flex-direction:column; gap:6px; position:sticky; top:0;
+}
+.sidebar h2{ text-align:center; color:#4fc3f7; margin:0 0 20px; font-size:18px; }
+.sidebar a{
+    display:block; color:#b0bec5; padding:11px 14px; margin:2px 0;
+    border-radius:8px; cursor:pointer; text-decoration:none;
+    font-size:14px; transition:background .15s,color .15s;
+}
+.sidebar a:hover,.sidebar a.active{ background:#263859; color:#4fc3f7; }
+.sidebar .logout{ margin-top:auto; }
+.sidebar .logout button{
+    width:100%; background:#e53935; color:white;
+    border:none; border-radius:8px; padding:10px; cursor:pointer; font-size:14px;
+}
+
+.main{ flex:1; padding:24px; overflow-y:auto; }
+.main > h2{ margin:0 0 20px; color:#1a2942; }
+.section{ display:none; }
+
+/* ── Stat cards ─────────────────────────────────────────── */
+.cards{ display:flex; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
+.card{
+    flex:1; min-width:130px; background:white; padding:20px;
+    border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,.08); text-align:center;
+}
+.card h3{ margin:0 0 8px; font-size:12px; color:#607d8b; text-transform:uppercase; letter-spacing:.5px; }
+.num{ font-size:30px; font-weight:700; color:#1a2942; }
+.num.green{ color:#2e7d32; } .num.orange{ color:#e65100; }
+.num.blue{ color:#0277bd; }  .num.red{ color:#c62828; }
+
+/* ── Filter bar ─────────────────────────────────────────── */
+.filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.filter-btn{
+    padding:7px 16px; border-radius:20px; border:1.5px solid #b0bec5;
+    background:white; color:#546e7a; cursor:pointer; font-size:13px; font-weight:600;
+    transition:all .15s;
+}
+.filter-btn:hover{ border-color:#4fc3f7; color:#0288d1; }
+.filter-btn.active{ background:#1a2942; color:white; border-color:#1a2942; }
+
+/* ── Table ──────────────────────────────────────────────── */
+.table-wrap{ background:white; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,.08); overflow:hidden; }
+table{ width:100%; border-collapse:collapse; }
+th{ background:#1a2942; color:white; padding:12px 10px; font-size:13px; text-align:center; }
+td{ padding:11px 10px; border-bottom:1px solid #eceff1; text-align:center; font-size:13px; vertical-align:middle; }
+tr:last-child td{ border-bottom:none; }
+tr:hover td{ background:#f5f9ff; }
+
+/* ── Badges ─────────────────────────────────────────────── */
+.badge{ display:inline-block; padding:4px 10px; border-radius:12px; font-size:11px; font-weight:700; white-space:nowrap; }
+.badge-booked     { background:#c8e6c9; color:#1b5e20; }
+.badge-rescheduled{ background:#ffe0b2; color:#bf360c; }
+.badge-pending    { background:#fff9c4; color:#f57f17; }
+.badge-completed  { background:#b3e5fc; color:#01579b; }
+.badge-cancelled  { background:#ffcdd2; color:#b71c1c; }
+
+/* ── Action buttons ─────────────────────────────────────── */
+.btn{
+    display:inline-block; padding:5px 11px; border:none; border-radius:6px;
+    color:white; cursor:pointer; font-size:12px; font-weight:600; margin:2px;
+    transition:opacity .15s;
+}
+.btn:disabled{ opacity:.5; cursor:not-allowed; }
+.btn-cancel  { background:#ef6c00; }
+.btn-complete{ background:#2e7d32; }
+.btn-abandon { background:#757575; }
+.btn-confirm { background:#1565c0; }
+
+/* ── Inline reschedule panel ─────────────────────────────── */
+.resched-panel{
+    background:#fff8e1; border:1px solid #ffe082; border-radius:8px;
+    padding:12px; margin-top:6px; text-align:left;
+}
+.resched-panel small{ color:#e65100; font-weight:700; }
+.resched-panel input[type=date]{
+    margin-top:8px; padding:6px 10px; border-radius:6px;
+    border:1px solid #ccc; font-size:13px;
+}
+.slots-row{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.slot-btn{
+    padding:5px 12px; border:none; border-radius:5px;
+    font-size:12px; font-weight:600; cursor:pointer;
+}
+.slot-btn.free    { background:#4caf50; color:white; }
+.slot-btn.free.selected{ background:#1b5e20; outline:3px solid #fff176; }
+.slot-btn.blocked { background:#bdbdbd; color:#555; cursor:not-allowed; }
+.slot-hint{ font-size:11px; color:#555; margin-top:4px; }
+
+/* ── Form inputs ────────────────────────────────────────── */
+input[type=text],textarea{
+    width:100%; padding:9px; border-radius:7px;
+    border:1px solid #cfd8dc; font-size:13px; margin:4px 0;
+}
+input[type=number]{
+    width:90px; padding:9px; border-radius:7px;
+    border:1px solid #cfd8dc; font-size:13px; margin:4px 0;
+}
+select{ padding:9px; border-radius:7px; border:1px solid #cfd8dc; font-size:13px; margin:4px 0; width:100%; }
+
+/* ── Toast ──────────────────────────────────────────────── */
+#toast{
+    position:fixed; top:20px; right:20px; padding:13px 20px;
+    border-radius:10px; font-weight:700; font-size:14px;
+    z-index:9999; display:none; max-width:340px;
+    box-shadow:0 4px 16px rgba(0,0,0,.2);
+}
+#toast.success{ background:#43a047; color:white; }
+#toast.error  { background:#e53935; color:white; }
+#toast.warn   { background:#f57c00; color:white; }
+
+/* ── Row animation ──────────────────────────────────────── */
+@keyframes rowIn{ from{opacity:0;transform:translateY(-5px)} to{opacity:1;transform:none} }
+.fade-in{ animation:rowIn .2s ease; }
+
+.empty-msg{ text-align:center; padding:30px; color:#90a4ae; font-style:italic; }
+
+/* ── Patient Reports Section ─────────────────────────────── */
+.reports-header{
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:12px;margin-bottom:18px;
+}
+.reports-header h3{margin:0;color:#1a2942;font-size:20px;}
+.rpt-search{
+  padding:8px 14px;border-radius:8px;border:1px solid #ddd;
+  font-size:13px;width:220px;outline:none;
+}
+.rpt-search:focus{border-color:#4fc3f7;}
+.rpt-filter-row{
+  display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;
+}
+.rpt-filter-btn{
+  padding:5px 14px;border-radius:16px;border:1.5px solid #b0bec5;
+  background:#fff;color:#546e7a;cursor:pointer;font-size:12.5px;
+  font-weight:600;transition:all .15s;
+}
+.rpt-filter-btn:hover{border-color:#4fc3f7;color:#0288d1;}
+.rpt-filter-btn.active{background:#1a2942;color:#fff;border-color:#1a2942;}
+
+.rpt-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:16px;
+}
+.rpt-card{
+  background:#fff;border-radius:12px;
+  border:1px solid #e0e7ef;
+  box-shadow:0 2px 10px rgba(0,0,0,.07);
+  overflow:hidden;transition:box-shadow .2s;
+}
+.rpt-card:hover{box-shadow:0 6px 22px rgba(0,0,0,.13);}
+.rpt-card-top{
+  padding:14px 16px 10px;
+  border-bottom:1px solid #f1f5f9;
+}
+.rpt-type-badge{
+  display:inline-block;padding:3px 10px;border-radius:20px;
+  font-size:11px;font-weight:700;margin-bottom:8px;
+  background:#e0f2fe;color:#0277bd;
+}
+.rpt-patient-name{
+  font-size:15px;font-weight:700;color:#1a2942;margin-bottom:3px;
+}
+.rpt-file-name{
+  font-size:12px;color:#64748b;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  max-width:100%;
+}
+.rpt-card-body{padding:12px 16px;}
+.rpt-meta{font-size:12px;color:#94a3b8;margin-bottom:8px;line-height:1.6;}
+.rpt-notes{
+  font-size:12.5px;color:#475569;margin-bottom:10px;
+  background:#f8fafc;border-radius:6px;padding:8px 10px;
+  border-left:3px solid #4fc3f7;
+}
+.rpt-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.rpt-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:6px 13px;border-radius:7px;font-size:12.5px;
+  font-weight:600;text-decoration:none;cursor:pointer;
+  border:none;transition:all .15s;
+}
+.rpt-btn-view{background:#e0f2fe;color:#0277bd;}
+.rpt-btn-view:hover{background:#0277bd;color:#fff;}
+.rpt-btn-dl{background:#e8f5e9;color:#2e7d32;}
+.rpt-btn-dl:hover{background:#2e7d32;color:#fff;}
+.rpt-img-thumb{
+  width:100%;height:130px;object-fit:cover;
+  border-bottom:1px solid #f1f5f9;cursor:pointer;
+  transition:opacity .2s;
+}
+.rpt-img-thumb:hover{opacity:.85;}
+.rpt-empty{
+  grid-column:1/-1;text-align:center;
+  padding:40px 20px;color:#94a3b8;font-size:14px;
+}
+
+/* ── Lightbox ─────────────────────────────────────────────── */
+#rptLightbox{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);
+  z-index:9999;align-items:center;justify-content:center;
+}
+#rptLightbox.open{display:flex;}
+#rptLightbox img{
+  max-width:90vw;max-height:88vh;border-radius:10px;
+  box-shadow:0 8px 40px rgba(0,0,0,.5);
+}
+#rptLightboxClose{
+  position:absolute;top:18px;right:24px;font-size:28px;
+  color:#fff;cursor:pointer;background:none;border:none;
+  font-weight:700;line-height:1;
+}
+</style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+<div class="sidebar">
+    <h2>🏥 CareSync HMS</h2>
+    <p style="text-align:center;font-size:11px;color:rgba(255,255,255,.35);margin-top:-16px;margin-bottom:6px;">Doctor Portal</p>
+    <a onclick="showSection('dashboard')"    id="nav-dashboard">📊 Dashboard</a>
+    <a onclick="showSection('appointments')" id="nav-appointments">📅 Appointments</a>
+    <a onclick="showSection('prescription')" id="nav-prescription">💊 Prescription</a>
+    <a onclick="showSection('messages')"     id="nav-messages">💬 Messages</a>
+    <a onclick="showSection('reports')"      id="nav-reports">📋 Patient Reports</a>
+    <div class="logout">
+        <a href="/logout"><button>Logout</button></a>
+    </div>
+</div>
+
+<!-- ══ MAIN ══════════════════════════════════════════════════ -->
+<div class="main">
+{% include 'flash_messages.html' %}
+<h2>Welcome, Dr. {{ doctor }}</h2>
+
+<!-- ── DASHBOARD ─────────────────────────────────────────── -->
+<div id="dashboard" class="section">
+    <div class="cards">
+        <div class="card"><h3>Total</h3>        <div class="num"        id="stat-total">–</div></div>
+        <div class="card"><h3>Booked</h3>       <div class="num green"  id="stat-booked">–</div></div>
+        <div class="card"><h3>Rescheduled</h3>  <div class="num orange" id="stat-rescheduled">–</div></div>
+        <div class="card"><h3>Completed</h3>    <div class="num blue"   id="stat-completed">–</div></div>
+        <div class="card"><h3>Cancelled</h3>    <div class="num red"    id="stat-cancelled">–</div></div>
+    </div>
+    <p style="color:#607d8b;font-size:13px;">Stats refresh every time you open this section.</p>
+</div>
+
+<!-- ── APPOINTMENTS ──────────────────────────────────────── -->
+<div id="appointments" class="section">
+    <h3 style="margin:0 0 14px;color:#1a2942;">My Appointments</h3>
+
+    <!-- ✅ Filter bar -->
+    <div class="filters" id="docFilters">
+        <button class="filter-btn active" onclick="setDocFilter('All',this)">All</button>
+        <button class="filter-btn" onclick="setDocFilter('Booked',this)">Booked</button>
+        <button class="filter-btn" onclick="setDocFilter('Rescheduled',this)">Rescheduled</button>
+        <button class="filter-btn" onclick="setDocFilter('Pending Reschedule',this)">Pending Reschedule</button>
+        <button class="filter-btn" onclick="setDocFilter('Completed',this)">Completed</button>
+        <button class="filter-btn" onclick="setDocFilter('Cancelled',this)">Cancelled</button>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Patient</th><th>Date</th><th>Time</th>
+                    <th>Status</th><th>Rescheduled To</th><th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="docApptTbody"></tbody>
+        </table>
+        <div id="docApptEmpty" class="empty-msg" style="display:none;">
+            No appointments match this filter.
+        </div>
+    </div>
+</div>
+
+<!-- ── PRESCRIPTION ──────────────────────────────────────── -->
+<div id="prescription" class="section">
+<h3 style="color:#1a2942;">Send Prescription</h3>
+<div style="background:white;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.08);">
+<form id="prescForm" onsubmit="submitPrescription(event)">
+    <label style="font-size:13px;font-weight:600;">Patient Name</label>
+    <input type="text" name="patient" id="prescPatient" placeholder="Patient Name" required>
+    <br><br>
+    <div id="medicine_section">
+        <div class="med-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <input type="text"   name="medicine[]" placeholder="Medicine"  required style="width:130px;">
+            <input type="text"   name="dosage[]"   placeholder="Dosage"    required style="width:100px;">
+            <input type="text"   name="timing[]"   placeholder="Timing"    required style="width:100px;">
+            <input type="number" name="days[]"     placeholder="Days"      required>
+            <input type="number" name="quantity[]" placeholder="Qty"       required>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+        <button type="button" onclick="addMedicine()"
+            style="background:#546e7a;color:white;border:none;border-radius:7px;padding:8px 14px;cursor:pointer;font-size:13px;">
+            + Add Medicine
+        </button>
+        <button type="submit" id="prescSubmitBtn"
+            style="background:#2e7d32;color:white;border:none;border-radius:7px;padding:8px 18px;cursor:pointer;font-size:13px;">
+            Save Prescription
+        </button>
+    </div>
+</form>
+
+<!-- PDF download button — hidden until prescription is saved -->
+<div id="pdfDownloadBox" style="display:none;margin-top:18px;padding:16px;
+     background:#e8f5e9;border-radius:10px;border:1.5px solid #a5d6a7;">
+    <div style="font-size:14px;font-weight:700;color:#2e7d32;margin-bottom:8px;">
+        ✅ Prescription saved successfully!
+    </div>
+    <a id="pdfDownloadLink" href="#" target="_blank"
+       style="display:inline-flex;align-items:center;gap:8px;
+              background:#1a2942;color:white;padding:10px 20px;
+              border-radius:8px;font-size:13px;font-weight:700;
+              text-decoration:none;transition:background .15s;">
+        📄 Download PDF Prescription
+    </a>
+    <button onclick="resetPrescForm()"
+        style="margin-left:10px;background:#546e7a;color:white;
+               border:none;border-radius:7px;padding:10px 16px;
+               cursor:pointer;font-size:13px;">
+        + New Prescription
+    </button>
+</div>
+</div>
+</div>
+
+<!-- ── MESSAGES ──────────────────────────────────────────── -->
+<div id="messages" class="section">
+<h3 style="color:#1a2942;">Patient Messages</h3>
+<div class="table-wrap">
+<table>
+    <tr><th>Patient</th><th>Message</th><th>Reply</th><th>Action</th></tr>
+    {% for m in messages %}
+    <tr>
+        <td>{{ m[1] }}</td>
+        <td>{{ m[3] }}</td>
+        <td>{{ m[4] if m[4] else '—' }}</td>
+        <td>
+            <form method="POST" action="/reply/{{ m[0] }}" style="display:flex;gap:6px;">
+                <input type="text" name="reply" placeholder="Type reply…" required style="width:160px;margin:0;">
+                <button class="btn btn-confirm" type="submit">Send</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+</div>
+</div>
+
+<!-- ── PATIENT REPORTS ──────────────────────────────────── -->
+<div id="reports" class="section">
+
+  <div class="reports-header">
+    <h3>📋 Patient Medical Reports</h3>
+    <input type="text" class="rpt-search" id="rptSearch"
+           placeholder="Search by patient, type…"
+           oninput="filterRptCards(this.value)">
+  </div>
+
+  <!-- Filter by type -->
+  <div class="rpt-filter-row" id="rptFilters">
+    <button class="rpt-filter-btn active" onclick="setRptFilter('all',this)">All</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('blood test',this)">Blood Test</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('x-ray',this)">X-Ray</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('mri / ct scan',this)">MRI/CT</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('ecg',this)">ECG</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('prescription',this)">Prescription</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('general',this)">General</button>
+    <button class="rpt-filter-btn" onclick="setRptFilter('other',this)">Other</button>
+  </div>
+
+  <div class="rpt-grid" id="rptGrid">
+    <div class="rpt-empty">⏳ Loading reports…</div>
+  </div>
+
+  <!-- Stats row -->
+  <div id="rptStats" style="margin-top:14px;font-size:13px;color:#64748b;"></div>
+</div>
+
+<!-- Lightbox -->
+<div id="rptLightbox" onclick="closeLightbox(event)">
+  <button id="rptLightboxClose" onclick="document.getElementById('rptLightbox').classList.remove('open')">✕</button>
+  <img id="rptLightboxImg" src="" alt="Report">
+</div>
+
+</div><!-- /.main -->
+
+<div id="toast"></div>
+
+<!-- ══ JAVASCRIPT ════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+const TODAY = new Date().toISOString().split('T')[0];
+
+/* ── Toast ────────────────────────────────────────────────── */
+function showToast(msg, type='success'){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className   = type;
+    t.style.display = 'block';
+    clearTimeout(t._tmr);
+    t._tmr = setTimeout(() => t.style.display = 'none', 3500);
+}
+
+/* ── AJAX helper ─────────────────────────────────────────── */
+function ajax(url, opts={}){
+    opts.headers = Object.assign(
+        { 'X-Requested-With': 'XMLHttpRequest' },
+        opts.headers || {}
+    );
+    return fetch(url, opts).then(r => r.json());
+}
+
+/* ── Section switching + active nav ──────────────────────── */
+function showSection(id){
+    document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+    document.querySelectorAll('.sidebar a[id^="nav-"]').forEach(a => a.classList.remove('active'));
+    document.getElementById(id).style.display = 'block';
+    const nav = document.getElementById('nav-' + id);
+    if(nav) nav.classList.add('active');
+    if(id === 'appointments') loadDocAppointments();
+    if(id === 'dashboard')    loadDocStats();
+}
+
+window.onload = () => showSection('dashboard');
+
+/* ── Stat cards ───────────────────────────────────────────── */
+function loadDocStats(){
+    ajax('/get_doctor_appointments').then(data => {
+        allDocAppointments = data;
+        updateStats(data);
+    });
+}
+function updateStats(data){
+    const set = (id, val) => { const el=document.getElementById(id); if(el) el.textContent=val; };
+    set('stat-total',       data.length);
+    set('stat-booked',      data.filter(a=>a.status==='Booked').length);
+    set('stat-rescheduled', data.filter(a=>a.status==='Rescheduled').length);
+    set('stat-completed',   data.filter(a=>a.status==='Completed').length);
+    set('stat-cancelled',   data.filter(a=>a.status==='Cancelled').length);
+}
+
+/* ── Appointments state + filter ─────────────────────────── */
+let allDocAppointments = [];
+let docFilter = 'All';
+
+function setDocFilter(status, btn){
+    docFilter = status;
+    document.querySelectorAll('#docFilters .filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderDocTable();
+}
+
+function loadDocAppointments(){
+    ajax('/get_doctor_appointments').then(data => {
+        allDocAppointments = data;
+        renderDocTable();
+        updateStats(data);
+    });
+}
+
+/* ── Badge HTML ───────────────────────────────────────────── */
+function badge(status){
+    const map = {
+        'Booked':            'badge-booked',
+        'Rescheduled':       'badge-rescheduled',
+        'Pending Reschedule':'badge-pending',
+        'Completed':         'badge-completed',
+        'Cancelled':         'badge-cancelled'
+    };
+    return `<span class="badge ${map[status]||'badge-booked'}">${status}</span>`;
+}
+
+/* ── Render appointment table ─────────────────────────────── */
+function renderDocTable(){
+    const tbody = document.getElementById('docApptTbody');
+    const empty = document.getElementById('docApptEmpty');
+    const rows  = docFilter === 'All'
+        ? allDocAppointments
+        : allDocAppointments.filter(a => a.status === docFilter);
+
+    if(rows.length === 0){
+        tbody.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+    }
+    empty.style.display = 'none';
+
+    tbody.innerHTML = rows.map(a => {
+
+        /* date / time — strike through original when rescheduled */
+        const dateCell = a.rescheduled_date
+            ? `<span style="text-decoration:line-through;color:#aaa;font-size:11px;">${a.date}</span><br>
+               <span style="color:#2e7d32;font-weight:700;">${a.rescheduled_date}</span>`
+            : a.date;
+
+        const timeCell = a.rescheduled_time
+            ? `<span style="text-decoration:line-through;color:#aaa;font-size:11px;">${a.time}</span><br>
+               <span style="color:#2e7d32;font-weight:700;">${a.rescheduled_time}</span>`
+            : a.time;
+
+        const reschedCell = (a.rescheduled_date && a.rescheduled_time)
+            ? `<span style="color:#2e7d32;font-size:12px;">✓ ${a.rescheduled_date} @ ${a.rescheduled_time}</span>`
+            : `<span style="color:#b0bec5;">—</span>`;
+
+        /* action cell — differs by status */
+        let action = '';
+
+        if(a.status === 'Booked' || a.status === 'Rescheduled'){
+            action = `
+                <button class="btn btn-cancel"   onclick="docCancel(${a.id},this)">Cancel &amp; Reschedule</button>
+                <button class="btn btn-complete" onclick="docComplete(${a.id},this)">Complete</button>`;
+
+        } else if(a.status === 'Pending Reschedule'){
+            /* ── inline slot picker ── */
+            action = `
+                <div class="resched-panel" id="rp-${a.id}">
+                    <small>⚠ Pick a new slot to complete the reschedule</small><br>
+                    <input type="date" id="rd-${a.id}" min="${TODAY}"
+                           onchange="loadDocSlots(${a.id},this.value)">
+                    <div class="slots-row"  id="slots-${a.id}"></div>
+                    <div class="slot-hint"  id="slabel-${a.id}"></div>
+                    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-confirm" onclick="submitReschedule(${a.id},this)">Confirm Reschedule</button>
+                        <button class="btn btn-abandon" onclick="docAbandon(${a.id},this)">Abandon (free slot)</button>
+                    </div>
+                    <input type="hidden" id="rdate-${a.id}">
+                    <input type="hidden" id="rtime-${a.id}">
+                </div>`;
+
+        } else if(a.status === 'Completed'){
+            action = `<span style="color:#2e7d32;font-weight:700;">Completed ✔</span>`;
+
+        } else if(a.status === 'Cancelled'){
+            action = `<span style="color:#c62828;font-weight:700;">Cancelled ✘</span>`;
+        }
+
+        return `<tr class="fade-in" data-id="${a.id}" data-status="${a.status}">
+            <td>${a.patient_name}</td>
+            <td>${dateCell}</td>
+            <td>${timeCell}</td>
+            <td>${badge(a.status)}</td>
+            <td>${reschedCell}</td>
+            <td style="min-width:220px;">${action}</td>
+        </tr>`;
+    }).join('');
+}
+
+/* ── Doctor cancel → Pending Reschedule (AJAX) ───────────── */
+function docCancel(id, btn){
+    if(!confirm('Cancel this appointment and hold the slot for rescheduling?')) return;
+    btn.disabled = true;
+    ajax(`/doctor_cancel/${id}`).then(res => {
+        if(res.ok){
+            showToast(res.msg, 'warn');
+            const a = allDocAppointments.find(x => x.id === id);
+            if(a) a.status = 'Pending Reschedule';
+            renderDocTable();
+            updateStats(allDocAppointments);
+        } else {
+            btn.disabled = false;
+            showToast(res.msg || 'Error cancelling.', 'error');
+        }
+    }).catch(() => { btn.disabled=false; showToast('Network error.','error'); });
+}
+
+/* ── Doctor complete (AJAX) ──────────────────────────────── */
+function docComplete(id, btn){
+    if(!confirm('Mark this appointment as completed?')) return;
+    btn.disabled = true;
+    ajax(`/mark_completed/${id}`).then(res => {
+        if(res.ok){
+            showToast(res.msg, 'success');
+            const a = allDocAppointments.find(x => x.id === id);
+            if(a) a.status = 'Completed';
+            renderDocTable();
+            updateStats(allDocAppointments);
+        } else {
+            btn.disabled = false;
+            showToast(res.msg || 'Error.', 'error');
+        }
+    }).catch(() => { btn.disabled=false; showToast('Network error.','error'); });
+}
+
+/* ── Doctor abandon → true Cancelled (AJAX) ─────────────── */
+function docAbandon(id, btn){
+    if(!confirm('Permanently cancel and free this slot?')) return;
+    btn.disabled = true;
+    ajax(`/doctor_abandon/${id}`).then(res => {
+        if(res.ok){
+            showToast(res.msg, 'success');
+            const a = allDocAppointments.find(x => x.id === id);
+            if(a) a.status = 'Cancelled';
+            renderDocTable();
+            updateStats(allDocAppointments);
+        } else {
+            btn.disabled = false;
+            showToast(res.msg || 'Error.', 'error');
+        }
+    }).catch(() => { btn.disabled=false; showToast('Network error.','error'); });
+}
+
+/* ── Load free slots for date picker ─────────────────────── */
+function loadDocSlots(apptId, date){
+    if(!date) return;
+    document.getElementById('rdate-'+apptId).value  = '';
+    document.getElementById('rtime-'+apptId).value  = '';
+    document.getElementById('slabel-'+apptId).textContent = '';
+
+    fetch(`/get_slots_for_doctor/${date}`, {
+        headers:{ 'X-Requested-With':'XMLHttpRequest' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        const c = document.getElementById('slots-'+apptId);
+        c.innerHTML = '';
+
+        if(!data.all_slots || !data.all_slots.length){
+            c.innerHTML = "<small style='color:red;'>No slots configured.</small>";
+            return;
+        }
+
+        data.all_slots.forEach(slot => {
+            const b = document.createElement('button');
+            b.textContent = slot;
+            b.className   = 'slot-btn';
+
+            if(data.booked_slots.includes(slot)){
+                b.classList.add('blocked');
+                b.disabled = true;
+                b.title    = 'Already occupied';
+            } else {
+                b.classList.add('free');
+                b.onclick = () => {
+                    c.querySelectorAll('.slot-btn.free').forEach(x => x.classList.remove('selected'));
+                    b.classList.add('selected');
+                    document.getElementById('rdate-'+apptId).value = date;
+                    document.getElementById('rtime-'+apptId).value = slot;
+                    document.getElementById('slabel-'+apptId).textContent =
+                        `Selected: ${date} at ${slot}`;
+                };
+            }
+            c.appendChild(b);
+        });
+
+        const free = data.all_slots.filter(s => !data.booked_slots.includes(s)).length;
+        const hint = document.createElement('div');
+        hint.className = 'slot-hint';
+        hint.textContent = `${free} free slot(s) available`;
+        c.appendChild(hint);
+    })
+    .catch(() => {
+        document.getElementById('slots-'+apptId).innerHTML =
+            "<small style='color:red;'>Failed to load slots.</small>";
+    });
+}
+
+/* ── Submit reschedule (AJAX) ────────────────────────────── */
+function submitReschedule(apptId, btn){
+    const newDate = document.getElementById('rdate-'+apptId).value;
+    const newTime = document.getElementById('rtime-'+apptId).value;
+
+    if(!newDate || !newTime){
+        showToast('Please select a date and a free slot first.', 'error');
+        return;
+    }
+    btn.disabled = true;
+
+    const body = new URLSearchParams({ new_date: newDate, new_time: newTime });
+    ajax(`/reschedule/${apptId}`, {
+        method: 'POST',
+        body,
+        headers:{
+            'X-Requested-With':  'XMLHttpRequest',
+            'Content-Type':      'application/x-www-form-urlencoded'
+        }
+    }).then(res => {
+        if(res.ok){
+            showToast(res.msg, 'success');
+            /* update cache in-place — no reload */
+            const a = allDocAppointments.find(x => x.id === apptId);
+            if(a){
+                a.status           = 'Rescheduled';
+                a.rescheduled_date = res.rescheduled_date;
+                a.rescheduled_time = res.rescheduled_time;
+            }
+            renderDocTable();
+            updateStats(allDocAppointments);
+        } else {
+            btn.disabled = false;
+            showToast(res.msg || 'Reschedule failed.', 'error');
+        }
+    }).catch(() => { btn.disabled=false; showToast('Network error.','error'); });
+}
+
+/* ── Prescription — add medicine row ─────────────────────── */
+function addMedicine(){
+    const div = document.createElement('div');
+    div.className = 'med-row';
+    div.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;';
+    div.innerHTML = `
+        <input type="text"   name="medicine[]" placeholder="Medicine"  required style="width:130px;">
+        <input type="text"   name="dosage[]"   placeholder="Dosage"    required style="width:100px;">
+        <input type="text"   name="timing[]"   placeholder="Timing"    required style="width:100px;">
+        <input type="number" name="days[]"     placeholder="Days"      required>
+        <input type="number" name="quantity[]" placeholder="Qty"       required>
+    `;
+    document.getElementById('medicine_section').appendChild(div);
+}
+
+/* ── Prescription — AJAX submit → show PDF download button ── */
+function submitPrescription(e){
+    e.preventDefault();
+    const form    = document.getElementById('prescForm');
+    const btn     = document.getElementById('prescSubmitBtn');
+    const formData = new FormData(form);
+    btn.disabled  = true;
+    btn.textContent = 'Saving…';
+
+    fetch('/send_prescription', {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(res => {
+        if(res.ok){
+            // Show the PDF download box with the correct link
+            const box  = document.getElementById('pdfDownloadBox');
+            const link = document.getElementById('pdfDownloadLink');
+            link.href  = `/generate_prescription/${res.prescription_id}`;
+            box.style.display  = 'block';
+            form.style.display = 'none';
+            showToast('✅ Prescription saved!', 'success');
+        } else {
+            btn.disabled    = false;
+            btn.textContent = 'Save Prescription';
+            showToast(res.msg || 'Error saving prescription.', 'error');
+        }
+    })
+    .catch(() => {
+        btn.disabled    = false;
+        btn.textContent = 'Save Prescription';
+        showToast('Network error — try again.', 'error');
+    });
+}
+
+/* ── Reset prescription form for a new entry ─────────────── */
+function resetPrescForm(){
+    const form = document.getElementById('prescForm');
+    form.reset();
+    // Keep only the first medicine row
+    const section = document.getElementById('medicine_section');
+    while(section.children.length > 1) section.removeChild(section.lastChild);
+    form.style.display = 'block';
+    document.getElementById('pdfDownloadBox').style.display = 'none';
+    document.getElementById('prescSubmitBtn').disabled    = false;
+    document.getElementById('prescSubmitBtn').textContent = 'Save Prescription';
+}
+
+/* ════════════════════════════════════════════════════════════
+   PATIENT REPORTS — fetch, render, filter, lightbox
+════════════════════════════════════════════════════════════ */
+let allRptData    = [];
+let rptTypeFilter = 'all';
+
+const RPT_COLORS = {
+    'Blood Test':        {bg:'#fce4ec',color:'#c62828'},
+    'X-Ray':             {bg:'#f3e5f5',color:'#6a1b9a'},
+    'MRI / CT Scan':     {bg:'#e8eaf6',color:'#283593'},
+    'ECG':               {bg:'#fff3e0',color:'#e65100'},
+    'Urine Test':        {bg:'#e0f7fa',color:'#006064'},
+    'Prescription':      {bg:'#e8f5e9',color:'#1b5e20'},
+    'Discharge Summary': {bg:'#fff8e1',color:'#f57f17'},
+    'General':           {bg:'#e0f2fe',color:'#0277bd'},
+    'Other':             {bg:'#f5f5f5',color:'#424242'},
+};
+
+function rptIcon(ext){
+    if(['jpg','jpeg','png','gif','bmp','webp','tiff'].includes(ext)) return '🖼️';
+    if(ext === 'pdf') return '📄';
+    if(['doc','docx'].includes(ext)) return '📝';
+    return '📎';
+}
+
+function loadDoctorReports(){
+    const grid = document.getElementById('rptGrid');
+    grid.innerHTML = '<div class="rpt-empty">⏳ Loading patient reports…</div>';
+
+    ajax('/doctor_patient_reports')
+    .then(data => {
+        allRptData = data.reports || [];
+        renderRptCards();
+    })
+    .catch(() => {
+        grid.innerHTML = '<div class="rpt-empty">❌ Failed to load reports. Please refresh.</div>';
+    });
+}
+
+function setRptFilter(type, btn){
+    rptTypeFilter = type;
+    document.querySelectorAll('.rpt-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('rptSearch').value = '';
+    renderRptCards();
+}
+
+function filterRptCards(q){
+    rptTypeFilter = 'all';
+    document.querySelectorAll('.rpt-filter-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.rpt-filter-btn').classList.add('active');
+    renderRptCards(q.toLowerCase().trim());
+}
+
+function escHtml(str){
+    return String(str)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function renderRptCards(searchQ=''){
+    const grid  = document.getElementById('rptGrid');
+    const stats = document.getElementById('rptStats');
+
+    let filtered = allRptData;
+    if(rptTypeFilter !== 'all')
+        filtered = filtered.filter(r => r.report_type.toLowerCase() === rptTypeFilter);
+    if(searchQ)
+        filtered = filtered.filter(r =>
+            r.patient_name.toLowerCase().includes(searchQ)   ||
+            r.report_type.toLowerCase().includes(searchQ)    ||
+            r.original_name.toLowerCase().includes(searchQ)  ||
+            (r.notes && r.notes.toLowerCase().includes(searchQ))
+        );
+
+    if(filtered.length === 0){
+        grid.innerHTML = `<div class="rpt-empty">${
+            allRptData.length === 0
+            ? '📭 No reports uploaded by your patients yet.<br><small style="color:#b0bec5;">Reports appear here once a patient uploads them.</small>'
+            : '🔍 No reports match this filter.'
+        }</div>`;
+        stats.textContent = '';
+        return;
+    }
+
+    const uniquePatients = [...new Set(filtered.map(r => r.patient_name))];
+    stats.textContent = `Showing ${filtered.length} report(s) from ${uniquePatients.length} patient(s)`;
+
+    grid.innerHTML = filtered.map(r => {
+        const col  = RPT_COLORS[r.report_type] || RPT_COLORS['Other'];
+        const icon = rptIcon(r.ext);
+
+        const thumb = r.is_image
+            ? `<img class="rpt-img-thumb"
+                    src="/static/uploads/${encodeURIComponent(r.filename)}"
+                    alt="${escHtml(r.original_name)}"
+                    onclick="openLightbox('/doctor_view_report/${r.id}','${escHtml(r.original_name)}')"
+                    onerror="this.style.display='none'">`
+            : '';
+
+        const notesHtml = r.notes
+            ? `<div class="rpt-notes">📝 ${escHtml(r.notes)}</div>` : '';
+
+        return `<div class="rpt-card"
+                     data-type="${r.report_type.toLowerCase()}"
+                     data-patient="${r.patient_name.toLowerCase()}">
+            ${thumb}
+            <div class="rpt-card-top">
+                <span class="rpt-type-badge"
+                      style="background:${col.bg};color:${col.color};">
+                    ${icon} ${escHtml(r.report_type)}
+                </span>
+                <div class="rpt-patient-name">👤 ${escHtml(r.patient_name)}</div>
+                <div class="rpt-file-name" title="${escHtml(r.original_name)}">
+                    ${icon} ${escHtml(r.original_name)}
+                </div>
+            </div>
+            <div class="rpt-card-body">
+                <div class="rpt-meta">🕐 ${escHtml(r.uploaded_at)}</div>
+                ${notesHtml}
+                <div class="rpt-actions">
+                    ${r.is_image
+                        ? `<button class="rpt-btn rpt-btn-view"
+                              onclick="openLightbox('/doctor_view_report/${r.id}','${escHtml(r.original_name)}')">
+                              👁 View
+                           </button>`
+                        : `<a class="rpt-btn rpt-btn-view"
+                              href="/doctor_view_report/${r.id}" target="_blank">
+                              👁 Open
+                           </a>`}
+                    <a class="rpt-btn rpt-btn-dl"
+                       href="/doctor_download_report/${r.id}">
+                       ⬇ Download
+                    </a>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+/* ── Lightbox ─────────────────────────────────────────────── */
+function openLightbox(url, name){
+    const lb = document.getElementById('rptLightbox');
+    document.getElementById('rptLightboxImg').src = url;
+    document.getElementById('rptLightboxImg').alt = name;
+    lb.classList.add('open');
+}
+function closeLightbox(e){
+    if(e.target === document.getElementById('rptLightbox'))
+        document.getElementById('rptLightbox').classList.remove('open');
+}
+document.addEventListener('keydown', e => {
+    if(e.key === 'Escape')
+        document.getElementById('rptLightbox').classList.remove('open');
+});
+
+/* Hook into showSection so reports load when tab is opened */
+const _origShowSection = showSection;
+showSection = function(id){
+    _origShowSection(id);
+    if(id === 'reports') loadDoctorReports();
+};
+</script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

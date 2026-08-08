@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Patient — CareSync HMS</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+/* ── Base ───────────────────────────────────────────────────── */
+*{ box-sizing:border-box; }
+body{
+  margin:0; font-family:'Segoe UI',sans-serif; display:flex;
+  background:linear-gradient(135deg,#0f172a,#1e293b);
+  color:#e2e8f0;          /* default text: light grey, visible everywhere */
+  min-height:100vh;
+}
+
+/* ── Sidebar ────────────────────────────────────────────────── */
+.sidebar{
+  width:220px; background:#020617; min-height:100vh;
+  padding:20px; flex-shrink:0;
+}
+.sidebar h2{ text-align:center; color:#38bdf8; margin-bottom:24px; }
+.sidebar a{
+  display:block; color:#cbd5e1; text-decoration:none;
+  padding:12px 14px; margin:6px 0; border-radius:8px;
+  font-size:14px; font-weight:500; transition:background .15s,color .15s;
+}
+.sidebar a:hover{ background:#1e293b; color:#38bdf8; }
+
+/* ── Main area ──────────────────────────────────────────────── */
+.main{ flex:1; padding:24px; overflow-y:auto; }
+.main > h2{ color:#f1f5f9; font-weight:700; margin-bottom:20px; }
+
+/* ── Section cards ──────────────────────────────────────────── */
+.card{
+  background:#0f172a; padding:22px; border-radius:14px;
+  margin-bottom:20px; border:1px solid rgba(56,189,248,0.15);
+  box-shadow:0 0 20px rgba(56,189,248,0.08);
+}
+.card h3{ color:#f1f5f9; font-weight:700; margin-bottom:16px; font-size:18px; }
+.section{ display:none; }
+
+/* ── Form inputs ────────────────────────────────────────────── */
+select,input,textarea{
+  width:100%; padding:10px 12px; margin:6px 0;
+  border-radius:8px; border:1px solid #334155;
+  background:#1e293b; color:#f1f5f9; font-size:14px;
+}
+select:focus,input:focus,textarea:focus{
+  outline:none; border-color:#38bdf8;
+  box-shadow:0 0 0 2px rgba(56,189,248,0.2);
+}
+/* Make <option> elements readable in all browsers */
+option{ background:#1e293b; color:#f1f5f9; }
+
+/* ── Buttons ────────────────────────────────────────────────── */
+button{
+  padding:9px 16px; background:#38bdf8; color:#0f172a;
+  border:none; border-radius:8px; cursor:pointer;
+  font-size:13px; font-weight:600; transition:background .15s;
+}
+button:hover{ background:#0ea5e9; }
+
+/* ── Filter buttons ─────────────────────────────────────────── */
+.filters{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.filter-btn{
+  background:#1e293b; color:#cbd5e1 !important;
+  border:1px solid #334155; padding:6px 14px;
+  border-radius:20px; font-size:13px; font-weight:500;
+}
+.filter-btn:hover{ background:#334155; color:#f1f5f9 !important; }
+.filter-btn.active{
+  background:#38bdf8 !important; color:#0f172a !important;
+  border-color:#38bdf8;
+}
+
+/* ── Table — full override so Bootstrap doesn't darken it ───── */
+table{ width:100%; border-collapse:collapse; margin-top:8px; }
+thead th{
+  background:#38bdf8; color:#0f172a;
+  padding:11px 10px; text-align:center;
+  font-size:13px; font-weight:700; white-space:nowrap;
+}
+tbody tr{ background:#1e293b; transition:background .12s; }
+tbody tr:nth-child(even){ background:#162032; }
+tbody tr:hover{ background:#263859; }
+tbody td{
+  padding:10px; text-align:center;
+  color:#e2e8f0 !important;   /* force light text on dark row */
+  font-size:13px; border-bottom:1px solid rgba(255,255,255,0.06);
+}
+/* Messages table uses same rules — covered above */
+
+/* ── Status badges ──────────────────────────────────────────── */
+.badge{
+  display:inline-block; padding:4px 10px;
+  border-radius:12px; font-size:11px; font-weight:700; white-space:nowrap;
+}
+.booked          { background:#22c55e; color:#000; }
+.pending         { background:#facc15; color:#000; }
+.completed       { background:#38bdf8; color:#000; }
+.cancelled       { background:#ef4444; color:#fff; }
+.rescheduled     { background:#f97316; color:#fff; }
+.pendingrescheduled{ background:#fbbf24; color:#000; }
+
+/* ── Slot pills ─────────────────────────────────────────────── */
+.slot{
+  padding:9px 16px; border-radius:10px;
+  font-weight:700; font-size:13px; cursor:pointer;
+  user-select:none; transition:transform .1s;
+}
+.slot:active{ transform:scale(.97); }
+.available  { background:#22c55e; color:#000; }
+.booked-slot{ background:#ef4444; color:#fff; cursor:not-allowed; opacity:.7; }
+.selected   { background:#facc15; color:#000; outline:3px solid #fff; }
+
+/* ── Doctor availability rows ───────────────────────────────── */
+.doc-row{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:13px 12px; margin-bottom:6px;
+  background:rgba(255,255,255,0.05); border-radius:10px;
+  border:1px solid rgba(255,255,255,0.08); transition:background .15s;
+}
+.doc-row:hover{ background:rgba(255,255,255,0.09); }
+.doc-name{ color:#f1f5f9; font-weight:700; font-size:15px; }
+.doc-spec{ color:#94a3b8; font-size:12px; margin-top:2px; }
+.available-badge{
+  background:#22c55e; color:#000;
+  padding:5px 14px; border-radius:20px; font-size:12px; font-weight:700;
+}
+.busy{
+  background:#f97316; color:#fff;
+  padding:5px 14px; border-radius:20px; font-size:12px; font-weight:700;
+}
+
+/* ── Toast ──────────────────────────────────────────────────── */
+#toast{
+  position:fixed; top:20px; right:20px; padding:13px 20px;
+  border-radius:10px; font-weight:700; font-size:14px;
+  z-index:99999; display:none; max-width:340px;
+  box-shadow:0 4px 16px rgba(0,0,0,.3);
+}
+#toast.success{ background:#22c55e; color:#000; }
+#toast.error  { background:#ef4444; color:#fff; }
+
+/* ── Empty state ────────────────────────────────────────────── */
+.empty-msg{
+  text-align:center; padding:24px;
+  color:#64748b; font-style:italic; font-size:14px;
+}
+
+/* ── Reply text in messages ─────────────────────────────────── */
+.reply-yes{ color:#4ade80; font-weight:500; }
+.reply-no { color:#64748b; font-style:italic; }
+
+/* ── Row animation ──────────────────────────────────────────── */
+@keyframes fadeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.fade-in{ animation:fadeIn .22s ease; }
+
+/* ── "Welcome" heading color ────────────────────────────────── */
+h2,h3{ color:#f1f5f9 !important; }
+
+/* ── Scrollbar (cosmetic) ───────────────────────────────────── */
+::-webkit-scrollbar{ width:6px; }
+::-webkit-scrollbar-track{ background:#0f172a; }
+::-webkit-scrollbar-thumb{ background:#334155; border-radius:3px; }
+</style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+<div class="sidebar">
+  <h2>🏥 CareSync HMS</h2>
+  <p style="text-align:center;font-size:11px;color:#64748b;margin-top:-18px;margin-bottom:10px;">Patient Portal</p>
+  <a href="#" onclick="showSection('dashboard')">📊 Dashboard</a>
+  <a href="#" onclick="showSection('book')">📅 Book Appointment</a>
+  <a href="#" onclick="showSection('messages')">💬 Messages</a>
+  <a href="#" onclick="showSection('appointments')">🗂 My Appointments</a>
+  <a href="#" onclick="showSection('reports')">🩺 Medical Reports</a>
+  <a href="/logout" style="margin-top:auto;">
+    <button style="width:100%;background:#ef4444;color:white;margin-top:20px;">Logout</button>
+  </a>
+</div>
+
+<!-- ══ MAIN ══════════════════════════════════════════════════ -->
+<div class="main">
+
+{% include 'flash_messages.html' %}
+
+<h2>Welcome, {{ user }}</h2>
+
+<!-- ── DASHBOARD (doctor availability) ───────────────────── -->
+<div class="card section" id="dashboardSection">
+  <h3>Doctor Availability</h3>
+  <div id="doctorList"></div>
+</div>
+
+<!-- ── BOOK APPOINTMENT ──────────────────────────────────── -->
+<div class="card section" id="bookSection">
+  <h3>Book Appointment</h3>
+
+  <label style="color:#94a3b8;font-size:13px;font-weight:600;">Specialization</label>
+  <select id="specialization" onchange="loadDoctors()" required>
+    <option disabled selected>Select Specialization</option>
+    <option>General Medicine</option>
+    <option>Cardiology</option>
+    <option>Dermatology</option>
+    <option>Orthopedics</option>
+    <option>Neurology</option>
+    <option>Pediatrics</option>
+    <option>Gynecology</option>
+    <option>ENT</option>
+    <option>Ophthalmology</option>
+    <option>Psychiatry</option>
+  </select>
+
+  <label style="color:#94a3b8;font-size:13px;font-weight:600;margin-top:10px;">Doctor</label>
+  <select id="doctor" onchange="loadSlots()" required>
+    <option disabled selected>Select Doctor</option>
+  </select>
+
+  <label style="color:#94a3b8;font-size:13px;font-weight:600;margin-top:10px;">Date</label>
+  <input type="date" id="date" onchange="loadSlots()" required>
+
+  <label style="color:#94a3b8;font-size:13px;font-weight:600;margin-top:10px;">
+    Available Time Slots
+  </label>
+  <input type="hidden" id="selected_time">
+  <div id="slotsContainer" style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 16px;"></div>
+
+  <button onclick="submitBooking()">Book Now</button>
+</div>
+
+<!-- ── MESSAGES ──────────────────────────────────────────── -->
+<div class="card section" id="messagesSection">
+  <h3>Send Message to Doctor</h3>
+  <form method="POST" action="/send_message">
+    <label style="color:#94a3b8;font-size:13px;font-weight:600;">Select Doctor</label>
+    <select name="doctor" required>
+      <option disabled selected>Choose a doctor…</option>
+      {% for d in doctors %}
+      <option value="{{ d[0] }}">{{ d[0] }}</option>
+      {% endfor %}
+    </select>
+    <label style="color:#94a3b8;font-size:13px;font-weight:600;margin-top:10px;">Message</label>
+    <textarea name="message" rows="4" placeholder="Type your message…" required></textarea>
+    <button type="submit" style="margin-top:10px;">Send Message</button>
+  </form>
+
+  <h3 style="margin-top:30px;">Doctor Replies</h3>
+  {% if messages %}
+  <table>
+    <thead>
+      <tr><th>Doctor</th><th>Your Message</th><th>Reply</th></tr>
+    </thead>
+    <tbody>
+    {% for m in messages %}
+    <tr>
+      <td>{{ m[2] }}</td>
+      <td>{{ m[3] }}</td>
+      <td>
+        {% if m[4] %}
+          <span class="reply-yes">{{ m[4] }}</span>
+        {% else %}
+          <span class="reply-no">No reply yet</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="empty-msg">No messages sent yet.</p>
+  {% endif %}
+</div>
+
+<!-- ── MY APPOINTMENTS ───────────────────────────────────── -->
+<div class="card section" id="appointmentsSection">
+  <h3>My Appointments</h3>
+
+  <!-- Filter bar -->
+  <div class="filters" id="apptFilters">
+    <button class="filter-btn active" onclick="setFilter('All',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('Booked',this)">Confirmed</button>
+    <button class="filter-btn" onclick="setFilter('Pending',this)">Pending</button>
+    <button class="filter-btn" onclick="setFilter('Completed',this)">Completed</button>
+    <button class="filter-btn" onclick="setFilter('Cancelled',this)">Cancelled</button>
+    <button class="filter-btn" onclick="setFilter('Rescheduled',this)">Rescheduled</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Doctor</th><th>Date</th><th>Time</th>
+        <th>Status</th><th>Rescheduled To</th><th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="apptTbody"></tbody>
+  </table>
+  <p id="apptEmpty" class="empty-msg" style="display:none;">No appointments found.</p>
+</div>
+
+<!-- ── MEDICAL REPORTS ─────────────────────────────────────── -->
+<div class="card section" id="reportsSection">
+  <h3>🩺 My Medical Reports</h3>
+
+  <!-- Upload Form -->
+  <form action="/upload_report" method="POST" enctype="multipart/form-data"
+        id="uploadForm" style="margin-bottom:24px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+      <div>
+        <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:4px;">Report Type</label>
+        <select name="report_type" required>
+          <option value="General">General</option>
+          <option value="Blood Test">Blood Test</option>
+          <option value="X-Ray">X-Ray</option>
+          <option value="MRI / CT Scan">MRI / CT Scan</option>
+          <option value="ECG">ECG</option>
+          <option value="Urine Test">Urine Test</option>
+          <option value="Prescription">Prescription</option>
+          <option value="Discharge Summary">Discharge Summary</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:4px;">
+          Select File <span style="color:#64748b;">(PDF, JPG, PNG, Word — max 16 MB)</span>
+        </label>
+        <input type="file" name="report_file" id="reportFile" required
+               accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.webp,.doc,.docx"
+               onchange="previewFile(this)">
+      </div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:13px;color:#94a3b8;display:block;margin-bottom:4px;">
+        Notes <span style="color:#64748b;">(optional)</span>
+      </label>
+      <textarea name="notes" rows="2"
+                placeholder="e.g. Fasting blood test, 10 May 2026…"></textarea>
+    </div>
+
+    <!-- File preview strip -->
+    <div id="filePreview"
+         style="display:none;background:#1e293b;border-radius:8px;
+                padding:10px 14px;margin-bottom:12px;font-size:13px;color:#94a3b8;
+                align-items:center;gap:10px;">
+      <span id="fileIcon" style="font-size:22px;">📄</span>
+      <div>
+        <div id="fileName" style="color:#f1f5f9;font-weight:600;"></div>
+        <div id="fileSize" style="font-size:12px;"></div>
+      </div>
+    </div>
+
+    <button type="submit" id="uploadBtn"
+            style="background:#38bdf8;color:#0f172a;padding:10px 24px;
+                   border:none;border-radius:8px;font-weight:700;cursor:pointer;
+                   font-size:14px;transition:opacity .2s;">
+      ⬆ Upload Report
+    </button>
+  </form>
+
+  <!-- Divider -->
+  <hr style="border-color:#1e3a50;margin-bottom:18px;">
+
+  <!-- Reports list -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <h4 style="color:#f1f5f9;font-size:16px;margin:0;">Uploaded Reports</h4>
+    <input type="text" id="reportSearch" placeholder="Search reports…"
+           style="width:200px;padding:7px 12px;font-size:13px;"
+           oninput="filterReports(this.value)">
+  </div>
+  <div id="reportsList">
+    <p style="color:#64748b;">Loading…</p>
+  </div>
+</div>
+
+
+</div><!-- /.main -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ══ JAVASCRIPT ════════════════════════════════════════════ -->
+<script>
+/* ── Toast ──────────────────────────────────────────────────── */
+function showToast(msg, type='success'){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>{ t.style.display='none'; }, 3500);
+}
+
+/* ── AJAX helper ────────────────────────────────────────────── */
+function ajax(url, opts={}){
+  opts.headers = Object.assign({'X-Requested-With':'XMLHttpRequest'}, opts.headers||{});
+  return fetch(url, opts).then(r => r.json());
+}
+
+/* ── Section switching ──────────────────────────────────────── */
+function showSection(section){
+  ['dashboardSection','bookSection','messagesSection','appointmentsSection','reportsSection']
+    .forEach(id => document.getElementById(id).style.display='none');
+  document.getElementById(section+'Section').style.display='block';
+  if(section==='dashboard')    loadDoctorAvailability();
+  if(section==='appointments') loadMyAppointments();
+  if(section==='reports')      loadMyReports();
+}
+
+window.onload = function(){
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('date').setAttribute('min', today);
+  showSection('dashboard');
+  setInterval(loadDoctorAvailability, 5000);
+};
+
+/* ── Doctor availability ────────────────────────────────────── */
+function loadDoctorAvailability(){
+  fetch('/get_doctor_availability')
+  .then(r => r.json())
+  .then(data => {
+    const c = document.getElementById('doctorList');
+    c.innerHTML = '';
+    if(!data.doctors || !data.doctors.length){
+      c.innerHTML = '<p class="empty-msg">No doctor data available.</p>';
+      return;
+    }
+    data.doctors.forEach(doc => {
+      const d          = document.createElement('div');
+      d.className      = 'doc-row';
+      const isBusy     = doc.status === 'Busy' || doc.free_slots === 0;
+      const badgeClass = isBusy ? 'busy' : 'available-badge';
+      const statusText = isBusy ? 'Busy' : 'Available';
+      const freeSlots  = (doc.free_slots  !== undefined) ? doc.free_slots  : '—';
+      const totalSlots = (doc.total_slots !== undefined) ? doc.total_slots : 6;
+      const slotInfo   = isBusy
+        ? `<span style="font-size:11px;color:#f97316;">All ${totalSlots} slots booked</span>`
+        : `<span style="font-size:11px;color:#4ade80;">${freeSlots} of ${totalSlots} slots free</span>`;
+      d.innerHTML = `
+        <div>
+          <div class="doc-name">${doc.name}</div>
+          <div class="doc-spec">${doc.spec}</div>
+          <div style="margin-top:3px;">${slotInfo}</div>
+        </div>
+        <span class="${badgeClass}">${statusText}</span>`;
+      c.appendChild(d);
+    });
+  })
+  .catch(() => {
+    document.getElementById('doctorList').innerHTML =
+      '<p class="empty-msg">Could not load doctor availability.</p>';
+  });
+}
+
+/* ── Load doctors by specialization ────────────────────────── */
+function loadDoctors(){
+  const spec = document.getElementById('specialization').value;
+  fetch('/get_doctors/' + spec)
+  .then(r => r.json())
+  .then(data => {
+    const el = document.getElementById('doctor');
+    el.innerHTML = '<option disabled selected>Select Doctor</option>';
+    if(!data.doctors.length){
+      el.innerHTML += '<option disabled>No doctors for this specialization</option>';
+    } else {
+      data.doctors.forEach(d => {
+        const o = document.createElement('option');
+        o.value = d; o.text = d; el.add(o);
+      });
+    }
+  });
+}
+
+/* ── Load time slots ────────────────────────────────────────── */
+function loadSlots(){
+  const doctor = document.getElementById('doctor').value;
+  const date   = document.getElementById('date').value;
+  const c      = document.getElementById('slotsContainer');
+  if(!doctor || !date){ c.innerHTML=''; return; }
+
+  c.innerHTML = '<span style="color:#94a3b8;font-size:13px;">Loading slots…</span>';
+  document.getElementById('selected_time').value = '';
+
+  fetch(`/get_slots/${doctor}/${date}`)
+  .then(r => r.json())
+  .then(data => {
+    c.innerHTML = '';
+    if(!data.all_slots || !data.all_slots.length){
+      c.innerHTML = '<span style="color:#f87171;font-size:13px;">No slots available.</span>';
+      return;
+    }
+    data.all_slots.forEach(slot => {
+      const pill = document.createElement('div');
+      pill.innerText = slot;
+      pill.classList.add('slot');
+      if(data.booked_slots.includes(slot)){
+        pill.classList.add('booked-slot');
+        pill.innerText += ' ✗';
+        pill.title = 'Already booked';
+      } else {
+        pill.classList.add('available');
+        pill.onclick = function(){
+          c.querySelectorAll('.slot').forEach(s => s.classList.remove('selected'));
+          pill.classList.add('selected');
+          document.getElementById('selected_time').value = slot;
+        };
+      }
+      c.appendChild(pill);
+    });
+    const free = data.all_slots.filter(s => !data.booked_slots.includes(s)).length;
+    const hint = document.createElement('div');
+    hint.style.cssText = 'width:100%;margin-top:6px;font-size:12px;color:#94a3b8;';
+    hint.textContent = `${free} of ${data.all_slots.length} slots available`;
+    c.appendChild(hint);
+  })
+  .catch(() => {
+    c.innerHTML = '<span style="color:#f87171;font-size:13px;">Failed to load slots.</span>';
+  });
+}
+
+/* ── Book appointment ───────────────────────────────────────── */
+function submitBooking(){
+  const doctor = document.getElementById('doctor').value;
+  const date   = document.getElementById('date').value;
+  const time   = document.getElementById('selected_time').value;
+
+  if(!time){ showToast('Please select a time slot first.','error'); return; }
+
+  const body = new URLSearchParams({ doctor, date, time });
+  ajax('/appointment', {
+    method: 'POST', body,
+    headers:{
+      'X-Requested-With':'XMLHttpRequest',
+      'Content-Type':'application/x-www-form-urlencoded'
+    }
+  }).then(res => {
+    if(res.ok){
+      showToast(res.msg, 'success');
+      loadSlots();
+      loadMyAppointments();
+    } else {
+      showToast(res.msg || 'Booking failed.', 'error');
+    }
+  }).catch(() => showToast('Network error.','error'));
+}
+
+/* ── Appointments filter + render ───────────────────────────── */
+let currentFilter   = 'All';
+let allAppointments = [];
+
+function setFilter(status, btn){
+  currentFilter = status;
+  document.querySelectorAll('#apptFilters .filter-btn')
+    .forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAppointments();
+}
+
+function loadMyAppointments(){
+  ajax('/get_my_appointments').then(data => {
+    allAppointments = data;
+    renderAppointments();
+  });
+}
+
+function renderAppointments(){
+  const tbody = document.getElementById('apptTbody');
+  const empty = document.getElementById('apptEmpty');
+  const rows  = currentFilter === 'All'
+    ? allAppointments
+    : allAppointments.filter(a => a.status === currentFilter);
+
+  if(rows.length === 0){
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = rows.map(a => {
+    /* Date */
+    const dateCell = (a.status === 'Rescheduled' && a.rescheduled_date)
+      ? `<span style="text-decoration:line-through;color:#64748b;font-size:11px;">${a.date}</span><br>
+         <span style="color:#4ade80;font-weight:700;">${a.rescheduled_date}</span>`
+      : a.date;
+
+    /* Time */
+    const timeCell = (a.status === 'Rescheduled' && a.rescheduled_time)
+      ? `<span style="text-decoration:line-through;color:#64748b;font-size:11px;">${a.time}</span><br>
+         <span style="color:#4ade80;font-weight:700;">${a.rescheduled_time}</span>`
+      : a.time;
+
+    /* Rescheduled-to */
+    const reschedCell = (a.status === 'Rescheduled' && a.rescheduled_date && a.rescheduled_time)
+      ? `<span style="color:#4ade80;font-size:12px;">✓ ${a.rescheduled_date} @ ${a.rescheduled_time}</span>`
+      : `<span style="color:#475569;font-size:12px;">—</span>`;
+
+    /* Badge */
+    const badgeKey = a.status.toLowerCase().replace(/ /g,'');
+    const badgeMap = {
+      booked:             'background:#22c55e;color:#000',
+      pending:            'background:#facc15;color:#000',
+      completed:          'background:#38bdf8;color:#000',
+      cancelled:          'background:#ef4444;color:#fff',
+      rescheduled:        'background:#f97316;color:#fff',
+      pendingrescheduled: 'background:#fbbf24;color:#000',
+    };
+    const badgeStyle = badgeMap[badgeKey] || 'background:#475569;color:#fff';
+    const badge = `<span style="display:inline-block;padding:4px 10px;border-radius:12px;
+                   font-size:11px;font-weight:700;white-space:nowrap;${badgeStyle}">
+                   ${a.status}</span>`;
+
+    /* Action */
+    let action;
+    if(['Cancelled','Completed'].includes(a.status)){
+      action = badge;
+    } else if(a.status === 'Rescheduled'){
+      action = `<button onclick="cancelAppt(${a.id},this)"
+                 style="background:#64748b;color:#fff;font-size:12px;">
+                 Cancel reschedule</button>`;
+    } else {
+      action = `<button onclick="cancelAppt(${a.id},this)"
+                 style="background:#ef4444;color:#fff;font-size:12px;">
+                 Cancel</button>`;
+    }
+
+    return `<tr class="fade-in" data-id="${a.id}">
+      <td>${a.doctor_name}</td>
+      <td>${dateCell}</td>
+      <td>${timeCell}</td>
+      <td>${badge}</td>
+      <td>${reschedCell}</td>
+      <td>${action}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Cancel appointment ─────────────────────────────────────── */
+function cancelAppt(id, btn){
+  if(!confirm('Cancel this appointment?')) return;
+  btn.disabled = true;
+  ajax(`/user_cancel/${id}`).then(res => {
+    if(res.ok){
+      showToast(res.msg, 'success');
+      const appt = allAppointments.find(a => a.id === id);
+      if(appt) appt.status = 'Cancelled';
+      renderAppointments();
+    } else {
+      btn.disabled = false;
+      showToast(res.msg || 'Error cancelling.', 'error');
+    }
+  }).catch(() => { btn.disabled=false; showToast('Network error.','error'); });
+}
+/* ── Medical Reports ────────────────────────────────────────── */
+function previewFile(input){
+  const preview  = document.getElementById('filePreview');
+  const nameEl   = document.getElementById('fileName');
+  const sizeEl   = document.getElementById('fileSize');
+  const iconEl   = document.getElementById('fileIcon');
+  if(input.files && input.files[0]){
+    const f    = input.files[0];
+    const ext  = f.name.split('.').pop().toLowerCase();
+    const icons = {pdf:'📋',png:'🖼',jpg:'🖼',jpeg:'🖼',gif:'🖼',bmp:'🖼',
+                   tiff:'🖼',webp:'🖼',doc:'📝',docx:'📝'};
+    iconEl.textContent  = icons[ext] || '📄';
+    nameEl.textContent  = f.name;
+    sizeEl.textContent  = (f.size/1024 < 1024)
+      ? (f.size/1024).toFixed(1)+' KB'
+      : (f.size/1048576).toFixed(2)+' MB';
+    preview.style.display = 'flex';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+let allReports = [];
+
+function loadMyReports(){
+  fetch('/my_reports')
+  .then(r => r.json())
+  .then(data => {
+    allReports = data.reports || [];
+    renderReports(allReports);
+  })
+  .catch(() => {
+    document.getElementById('reportsList').innerHTML =
+      '<p style="color:#ef4444;">Failed to load reports. Please refresh.</p>';
+  });
+}
+
+function renderReports(reports){
+  const el = document.getElementById('reportsList');
+  if(!reports.length){
+    el.innerHTML = '<p style="color:#64748b;font-size:14px;">No reports uploaded yet.</p>';
+    return;
+  }
+  const typeColors = {
+    'Blood Test':'#f59e0b','X-Ray':'#a78bfa','MRI / CT Scan':'#06b6d4',
+    'ECG':'#f43f5e','Urine Test':'#34d399','Prescription':'#38bdf8',
+    'Discharge Summary':'#fb923c','General':'#64748b','Other':'#94a3b8'
+  };
+  const typeIcons = {
+    'Blood Test':'🩸','X-Ray':'🔬','MRI / CT Scan':'🧲','ECG':'💓',
+    'Urine Test':'🧪','Prescription':'💊','Discharge Summary':'📋',
+    'General':'📄','Other':'📎'
+  };
+  el.innerHTML = reports.map(r => {
+    const ext   = r.original_name.split('.').pop().toLowerCase();
+    const isImg = ['png','jpg','jpeg','gif','bmp','webp'].includes(ext);
+    const color = typeColors[r.report_type] || '#64748b';
+    const icon  = typeIcons[r.report_type]  || '📄';
+    return `
+    <div class="report-card" data-name="${r.original_name.toLowerCase()}"
+         data-type="${r.report_type.toLowerCase()}"
+         style="background:#1e293b;border:1px solid #334155;border-radius:12px;
+                padding:14px 16px;margin-bottom:12px;
+                display:flex;align-items:center;justify-content:space-between;
+                gap:12px;flex-wrap:wrap;transition:border-color .2s;"
+         onmouseenter="this.style.borderColor='#38bdf8'"
+         onmouseleave="this.style.borderColor='#334155'">
+      <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;">
+        <div style="width:44px;height:44px;border-radius:10px;flex-shrink:0;
+                    background:${color}22;display:flex;align-items:center;
+                    justify-content:center;font-size:22px;">
+          ${icon}
+        </div>
+        <div style="min-width:0;">
+          <div style="font-weight:700;color:#f1f5f9;font-size:14px;
+                      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+                      max-width:320px;" title="${r.original_name}">
+            ${r.original_name}
+          </div>
+          <div style="margin-top:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="background:${color}22;color:${color};border-radius:6px;
+                         padding:2px 8px;font-size:11px;font-weight:600;">
+              ${r.report_type}
+            </span>
+            <span style="font-size:12px;color:#64748b;">📅 ${r.uploaded_at}</span>
+          </div>
+          ${r.notes ? `<div style="font-size:12px;color:#94a3b8;margin-top:4px;">📝 ${r.notes}</div>` : ''}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-shrink:0;">
+        <a href="/download_report/${r.id}"
+           style="background:#38bdf8;color:#0f172a;border:none;border-radius:8px;
+                  padding:8px 14px;font-size:13px;font-weight:600;
+                  text-decoration:none;display:inline-flex;align-items:center;gap:5px;
+                  transition:opacity .2s;"
+           onmouseenter="this.style.opacity='.8'"
+           onmouseleave="this.style.opacity='1'">
+          ⬇ Download
+        </a>
+        <form method="POST" action="/delete_report/${r.id}"
+              onsubmit="return confirm('Delete this report? This cannot be undone.');"
+              style="margin:0;">
+          <button type="submit"
+                  style="background:#ef4444;color:#fff;border:none;border-radius:8px;
+                         padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;
+                         transition:opacity .2s;"
+                  onmouseenter="this.style.opacity='.8'"
+                  onmouseleave="this.style.opacity='1'">
+            🗑 Delete
+          </button>
+        </form>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterReports(q){
+  q = q.toLowerCase().trim();
+  const filtered = !q ? allReports :
+    allReports.filter(r =>
+      r.original_name.toLowerCase().includes(q) ||
+      r.report_type.toLowerCase().includes(q)   ||
+      (r.notes||'').toLowerCase().includes(q)
+    );
+  renderReports(filtered);
+}
+
+/* Upload button loading state */
+document.getElementById('uploadForm').addEventListener('submit', function(){
+  const btn = document.getElementById('uploadBtn');
+  btn.textContent = '⬆ Uploading…';
+  btn.disabled    = true;
+  btn.style.opacity = '0.7';
+});
+
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
